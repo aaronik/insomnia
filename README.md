@@ -41,4 +41,18 @@ Alternatively, open `Insomnia.xcodeproj` in Xcode and run its `Insomnia` target.
 
 ## How it works and limitations
 
-Insomnia uses Apple's `PreventUserIdleDisplaySleep` IOKit assertion. While enabled, this prevents idle display sleep and thereby idle system sleep. It does not override manual locking or sleeping, a closed laptop lid, low battery, or system policy. Screen saver behavior is separately controlled by macOS settings and is not guaranteed to be suppressed. Insomnia does not simulate input or control Slack presence; Slack may still show you as away. macOS removes the assertion if the process exits unexpectedly. Keeping the display awake uses extra power.
+The single switch takes Apple's `PreventUserIdleDisplaySleep` IOKit assertion and enables `pmset -a disablesleep 1`. The first blocks idle display and system sleep; the second is an undocumented, system-wide override intended to keep the Mac running with the lid closed, even without accessories. It may behave differently on other Macs or macOS versions.
+
+macOS may ask for administrator approval when turning the switch on, off, or quitting while on. Insomnia leaves any pre-existing sleep override alone. If you cancel restoration, the switch stays on and quitting is canceled. After a force quit or crash, the IOKit assertion is released automatically, but the system-wide override can persist. Relaunch Insomnia and click the amber switch to restore normal sleep, or reset the override directly in Terminal:
+
+```sh
+sudo pmset -a disablesleep 0
+```
+
+**Turn Insomnia off before putting your Mac in a bag.** With the override on, the closed Mac can continue running, heat up, and drain its battery. Insomnia does not guarantee screen saver suppression or control Slack presence.
+
+### Test lid-closed operation
+
+1. Leave your Mac on a hard, ventilated surface and disconnect external displays and accessories. Turn Insomnia on and approve the macOS prompt. Run `pmset -g | grep SleepDisabled` to check that the value is `1`.
+2. In Terminal, run `while true; do date '+%H:%M:%S'; sleep 2; done`. Wait for a few timestamps, close the lid for one minute, then reopen it and press **Ctrl-C**. If timestamps kept appearing roughly every two seconds, the Mac stayed awake. A gap around the duration of the test means the task paused. For a baseline, repeat with Insomnia off.
+3. Turn Insomnia off and approve the prompt if shown. Run `pmset -g | grep SleepDisabled` again: it should be `0` if Insomnia enabled the override. A pre-existing override is left unchanged.
